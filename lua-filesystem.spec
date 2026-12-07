@@ -1,41 +1,51 @@
-%define luaver 5.2
-%define lualibdir %{_libdir}/lua/%{luaver}
-%define luapkgdir %{_datadir}/lua/%{luaver}
-%define oname luafilesystem
-%define tarname	1_6_2
+%global luaver %(lua -e 'print(_VERSION)' | cut -d ' ' -f 2)
+%global lualibdir %{_libdir}/lua/%{luaver}
+%global luapkgdir %{_datadir}/lua/%{luaver}
 
-Name:           lua-filesystem
+Name:		lua-filesystem
 Version:	1.9.0
-Release:	1
-Summary:        FileSystem Tool for the Lua language
+Release:	2
+Summary:	File system library for Lua
+License:	MIT
+Group:		Development/Other
+URL:		https://github.com/lunarmodules/luafilesystem
+# Upstream tags use underscores (v1_9_0).
+Source0:	https://github.com/lunarmodules/luafilesystem/archive/refs/tags/v1_9_0.tar.gz#/luafilesystem-%{version}.tar.gz
 
-Group:          Development/Other
-License:        MIT
-URL:            https://www.keplerproject.org/luafilesystem/
-Source0:	https://github.com/keplerproject/luafilesystem/archive/v%{tarname}.tar.gz
 BuildRequires:	make
-BuildRequires:  lua-devel >= %{luaver}
-Requires:       lua >= %{luaver}
+BuildRequires:	lua-devel
+BuildRequires:	lua
+Requires:	lua
 
 %description
-LuaFileSystem offers a portable way to access the
-underlying directory structure and file attributes.
+LuaFileSystem is a library for accessing directories and file
+attributes. Release 2 rebuilds 1.9.0 for Lua %{luaver}. The previous
+package shipped a Lua 5.2 module built from the 1.6.2 sources.
 
 %prep
-%autosetup -n luafilesystem-1_6_2
+%autosetup -n luafilesystem-1_9_0
+# LIB_OPTION is before the objects and LDFLAGS is not on the link line.
+sed -i 's|-o src/lfs.so $(OBJS)|-o src/lfs.so $(OBJS) $(LDFLAGS) -llua -lm|' Makefile
 
 %build
-%ifarch %{ix86} znver1
-%global optflags %{optflags} -fPIC
-%endif
-
-%setup_compile_flags
-%make_build CFLAGS="%{optflags} -fPIC" CC=%{__cc}
+%make_build \
+	CC=%{__cc} \
+	PREFIX=%{_prefix} \
+	LUA_VERSION=%{luaver} \
+	LUA_LIBDIR=%{lualibdir} \
+	CFLAGS="%{optflags} -fPIC -I%{_includedir}"
 
 %install
-make install PREFIX=%{buildroot}/%{_prefix} LUA_LIBDIR=%{buildroot}/%{lualibdir} LUA_DIR=%{buildroot}/%{luapkgdir} SYS_BINDIR=%{buildroot}/%{_bindir} LUA_INTERPRETER=%{_bindir}/lua
+make install \
+	DESTDIR=%{buildroot} \
+	PREFIX=%{_prefix} \
+	LUA_VERSION=%{luaver} \
+	LUA_LIBDIR=%{lualibdir}
+
+%check
+export LUA_CPATH="%{buildroot}%{lualibdir}/?.so;;"
+lua -e 'require("lfs")'
 
 %files
-%doc doc/us/*
-%doc README
-%{lualibdir}/*
+%doc README.md LICENSE
+%{lualibdir}/lfs.so
